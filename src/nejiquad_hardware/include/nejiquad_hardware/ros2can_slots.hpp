@@ -29,7 +29,7 @@ constexpr double kAccelScale = 1.0e-2;
 
 // Status flags (kRxFlags)
 constexpr unsigned kFlagEnabled = 1u << 0;
-constexpr unsigned kFlagTimeout = 1u << 1;      // MCU stopped PWM: no command from the Pi
+constexpr unsigned kFlagTimeout = 1u << 1;      // MCU stopped PWM on command loss; latched until mode 0
 constexpr unsigned kFlagUndervoltage = 1u << 2;
 constexpr unsigned kFlagImuError = 1u << 3;
 constexpr unsigned kFlagPca9685Error = 1u << 4;

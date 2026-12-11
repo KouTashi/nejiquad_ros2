@@ -18,6 +18,9 @@ Pi 5 と XIAO STM32C5 は [ros2can](https://github.com/KouTashi/ros2can-nejiquad
 
 関節とチャンネルの対応、回転方向、中立値は `nejiquad_bringup/config/calibration.yaml` にあります。
 ros2can の途絶監視(tx_watchdog)や E-STOP は全スロット 0 を送るので、サーボは脱力します。
+STM32 は指令が途絶えると自分でも脱力し、その後は一度モード 0 を受けるまでモード 1 を無視します
+(通信が戻っただけで勝手に動き出さないため。ros2can の MODE_DAMIAO / MODE_ROBSTRIDE と同じ決まり)。
+ros2can 側のデバイスプロファイルは `nejiquad_stm32c5` です。
 
 ## serial_rx_50(STM32 → Pi)
 
@@ -33,7 +36,7 @@ ros2can の途絶監視(tx_watchdog)や E-STOP は全スロット 0 を送るの
 | ビット | 意味 |
 |---:|:---|
 | 0 | PWM 有効 |
-| 1 | 指令途絶で PWM を止めた |
+| 1 | 指令途絶で PWM を止めた(一度モード 0 を受けるまで再開しない) |
 | 2 | サーボ電源の低電圧 |
 | 3 | IMU エラー |
 | 4 | PCA9685 エラー |

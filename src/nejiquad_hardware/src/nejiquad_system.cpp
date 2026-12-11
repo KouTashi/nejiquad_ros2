@@ -214,7 +214,7 @@ return_type NejiQuadSystem::read(const rclcpp::Time &, const rclcpp::Duration & 
       RCLCPP_WARN(logger_, "servo supply undervoltage: %d mV", rx[s::kRxServoMv]);
     }
     if ((flags & s::kFlagTimeout) && !(mcu_flags_ & s::kFlagTimeout)) {
-      RCLCPP_WARN(logger_, "MCU reports command timeout (PWM stopped)");
+      RCLCPP_WARN(logger_, "MCU stopped PWM after command loss; deactivate/activate the hardware to re-enable");
     }
     mcu_flags_ = flags;
   }
