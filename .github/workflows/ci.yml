@@ -21,7 +21,7 @@ jobs:
       - name: Install rosdep dependencies
         run: |
           rosdep update
-          rosdep install --from-paths src --ignore-src -y --rosdistro jazzy
+          rosdep install --from-paths src --ignore-src -y --rosdistro jazzy --skip-keys ament_python
       - name: Build
         shell: bash
         run: |
