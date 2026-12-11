@@ -6,7 +6,8 @@
   <xacro:property name="body_width" value="0.066"/>
   <xacro:property name="body_height" value="0.060"/>
   <xacro:property name="body_mass" value="1.0"/>          <!-- TODO: Fusion physical properties -->
-  <xacro:property name="base_height" value="0.150"/>       <!-- TODO: hip axis height in neutral pose -->
+  <!-- Hip axis height in the neutral pose = foot centre depth (0.170) + foot radius -->
+  <xacro:property name="base_height" value="0.178"/>
 
   <!-- Hip roll axis position relative to base_link. TODO: from Fusion joints -->
   <xacro:property name="hip_x" value="0.0915"/>
@@ -20,6 +21,11 @@
   <xacro:property name="thigh_length" value="0.100"/>
   <xacro:property name="shank_length" value="0.110"/>      <!-- TODO: knee axis to foot contact -->
   <xacro:property name="foot_radius" value="0.008"/>
+  <!-- Neutral pose (joint zero) relative to straight-down links, Fusion v17:
+       knee axis 61.6 mm behind / 78.8 mm below the pitch axis, foot below the hip.
+       Keep equal to nejiquad_gait LegGeometry.neutral_pitch / neutral_knee. -->
+  <xacro:property name="neutral_pitch" value="${radians(38.0)}"/>
+  <xacro:property name="neutral_knee" value="${radians(-72.1)}"/>
 
   <xacro:property name="hip_mass" value="0.12"/>           <!-- TODO -->
   <xacro:property name="thigh_mass" value="0.12"/>         <!-- TODO -->

@@ -39,3 +39,13 @@ def test_stand_pose_is_symmetric():
     assert left[1] == pytest.approx(right[1])
     assert left[2] == pytest.approx(right[2])
     assert left[2] < 0.0 and not math.isnan(left[1])
+
+
+def test_neutral_pose_is_standing_below_hip():
+    from nejiquad_gait.leg_kinematics import ik_to_joint, neutral_foot
+    x, y, z = neutral_foot(G, 1)
+    assert x == pytest.approx(0.0, abs=1e-3)       # foot below the hip
+    assert z == pytest.approx(-0.170, abs=2e-3)
+    q = inverse_kinematics(G, 1, (x, y, z))
+    for a in ik_to_joint(G, q):
+        assert a == pytest.approx(0.0, abs=1e-9)

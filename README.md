@@ -54,8 +54,14 @@ source install/setup.bash
 # モデルを RViz で確認(関節スライダー付き)
 ros2 launch nejiquad_description display.launch.py
 
-# シミュレーション
+# 歩行を RViz で確認(物理なし、ros2_control なし)
+ros2 launch nejiquad_gait preview.launch.py
+
+# シミュレーション(gui:=false でサーバーだけ)
 ros2 launch nejiquad_gazebo sim.launch.py
+
+# キーボードで歩かせる(上の preview / sim / 実機のどれでも)
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
 
 # 実機(ros2can を --nogui で起動。GUI で見たいときは ros2can_gui:=true)
 ros2 launch nejiquad_bringup robot.launch.py
@@ -70,12 +76,34 @@ ros2can の GUI(NejiQuad 専用)では、関節ごとの角度操作とキャリ
 ジョイスティックは LB+スティックで `cmd_vel`、RB+スティックで `body_pose`(胴体の傾き・高さ)、B で E-STOP です。
 詳しくは [ros2can-nejiquad のマニュアル](https://github.com/KouTashi/ros2can-nejiquad/blob/main/docs/index.md)。
 
+## 歩行
+
+`nejiquad_gait` の `gait_node` が `cmd_vel` と `body_pose` を受け、トロット(対角の脚を交互に振る)で
+歩かせます。脚の逆運動学から 12 関節の角度を出し、`leg_controller/commands` へ送ります。
+
+| トピック | 型 | 内容 |
+|:---|:---|:---|
+| `cmd_vel` | `geometry_msgs/Twist` | `linear.x` 前後・`linear.y` 左右 [m/s]、`angular.z` 旋回 [rad/s]。0.5 秒届かないと 0 |
+| `body_pose` | `geometry_msgs/Pose` | 立ち姿勢からの胴体のずれ。`position.z` が高さ(+で上)[m]、`orientation` がロール・ピッチ・ヨー。次の指令まで保持 |
+| `gait/state` | `std_msgs/String` | `stand_up` / `stand` / `walk` |
+
+起動すると座り姿勢から 3 秒で立ち上がり、全関節が中立(1500 µs)の姿勢で止まります。
+速度・胴体姿勢・関節の可動域・サーボの速さの上限は `gait_node` の中でかけるので、ジョイスティック以外の
+送り元(キーボード、将来の Nav2)でも同じ制限がかかります。前脚はロールを外へ開くほど後ろへ振れる角度を
+狭めます(Fusion で見つかった大腿とロールホルダーの干渉対策)。設定は `nejiquad_gait/config/gait.yaml`。
+
+![Gazebo で前進・旋回・横歩き・胴体の姿勢を試したところ](docs/images/gazebo_walk.gif)
+
+Gazebo での確認結果(2026-12-11、平地、摩擦係数 1)です。前進と旋回は指令の 6 割ほどの速さで進み、
+横歩きはほとんど進みません。足の滑りと開ループ(接地検出・IMU なし)のためで、調整はこれからです。
+
 `/dev/ttyACM*` を使うには `sudo usermod -aG dialout $USER` が必要です(初回のみ、再ログイン後に有効)。
 
 ## 状態
 
 開発中です。URDF の寸法(`properties.xacro` の TODO)は仮の値で、Fusion 360 のモデルから取り直す予定です。
-歩行は今のところ座り姿勢から立ち上がるだけです。
+歩行は Gazebo で前進・旋回できるところまでで、実機では未確認です。関節 0 の姿勢(中立)は
+Fusion v17 の膝位置から求めた値で、最新のアセンブリから取り直す予定です。
 
 ## ライセンス
 
