@@ -7,7 +7,7 @@
 
   <!-- One 3-DOF leg: hip_roll (x axis) -> hip_pitch (y axis) -> knee (y axis).
        Zero angles = assembly neutral pose (all servos 1500 us): the thigh is pitched
-       neutral_pitch backward and the knee folded by neutral_knee, as in Fusion v17.
+       neutral_pitch backward and the knee folded by neutral_knee, as in the Fusion assembly.
        Must match nejiquad_gait/leg_kinematics.py (LegGeometry.neutral_*). -->
   <xacro:macro name="leg" params="prefix fx fy">
     <xacro:if value="${fx > 0}">

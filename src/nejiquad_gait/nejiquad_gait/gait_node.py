@@ -38,7 +38,7 @@ class GaitNode(Node):
         geom = LegGeometry(
             roll_to_pitch_y=self.declare_parameter('roll_to_pitch_y', 0.040).value,
             thigh=self.declare_parameter('thigh_length', 0.100).value,
-            shank=self.declare_parameter('shank_length', 0.110).value,
+            shank=self.declare_parameter('shank_length', 0.11435).value,
             neutral_pitch=math.radians(self.declare_parameter('neutral_pitch_deg', 38.0).value),
             neutral_knee=math.radians(self.declare_parameter('neutral_knee_deg', -72.1).value),
         )

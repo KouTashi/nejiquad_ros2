@@ -9,10 +9,10 @@ Two angle conventions are used:
 - Joint angles: zero = assembly neutral pose (all servos at 1500 us). URDF, ros2_control and the
   calibration use these. Convert with ``ik_to_joint`` / ``joint_to_ik``.
 
-The neutral pose comes from Fusion v17 (knee axis 61.6 mm behind and 78.8 mm below the hip
-pitch axis, foot straight below the hip): thigh +38.0 deg, knee -72.1 deg (IK angles), which
-puts the foot centre about 170 mm below the hip.
-TODO: re-measure from the latest assembly (Quadruped_v1_assembly_horn1.2).
+The neutral pose (all servos 1500 us) is thigh +38.0 deg, knee -72.1 deg (IK angles), checked
+against the Fusion assembly Quadruped_v1_assembly_horn1.2 (2026-12-11). With the 114.35 mm shank
+the foot cylinder centre is 173.6 mm below the pitch axis (2.5 mm forward); with the 8 mm foot
+radius the pitch axis is 181.6 mm above the ground, as in CAD.
 TODO: the 20 deg inward tilt of the roll servo does not change the roll axis direction, so it is
 ignored here.
 """
@@ -31,7 +31,7 @@ Angles = Tuple[float, float, float]  # roll, pitch, knee
 class LegGeometry:
     roll_to_pitch_y: float = 0.040  # lateral offset roll axis -> pitch axis (outward)
     thigh: float = 0.100
-    shank: float = 0.110
+    shank: float = 0.11435  # knee axis -> foot cylinder centre (CAD, horn1.2 assembly)
     neutral_pitch: float = math.radians(38.0)   # thigh at the neutral pose (IK angle)
     neutral_knee: float = math.radians(-72.1)   # knee at the neutral pose (IK angle)
 

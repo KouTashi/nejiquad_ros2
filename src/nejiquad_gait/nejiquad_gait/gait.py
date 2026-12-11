@@ -93,7 +93,9 @@ class GaitController:
         self.g = geom
         self.p = params
         self.limits = limits
-        neutral_h = -neutral_foot(geom, 1)[2]
+        nf = neutral_foot(geom, 1)
+        neutral_h = -nf[2]
+        self.foot_x = nf[0]  # neutral foot is slightly forward of the hip (2.5 mm in CAD)
         self.stand_height = params.stand_height if params.stand_height else neutral_h
         self.hips = [(fx * params.hip_x, s * params.hip_y, 0.0)
                      for fx, s in zip((1, 1, -1, -1), LEG_SIDE)]
@@ -148,7 +150,7 @@ class GaitController:
     # --------------------------------------------------------------- internals
     def _nominal(self, i: int) -> Vec3:
         hx, hy, hz = self.hips[i]
-        return (hx, hy + LEG_SIDE[i] * self.g.roll_to_pitch_y, hz - self.height)
+        return (hx + self.foot_x, hy + LEG_SIDE[i] * self.g.roll_to_pitch_y, hz - self.height)
 
     def _clamp_cmd(self, cmd: Sequence[float]) -> List[float]:
         p = self.p
