@@ -5,12 +5,14 @@ NejiQuad は 3D プリンター部品で作る 12 自由度の 4 足歩行ロボ
 - **M3 のボルトとナットだけで組めます。** インサートナットや圧入は使いません。
 - **安価な RC サーボ DS3218 で組めます。** 1 脚 3 個 × 4 脚の 12 個です。
 
+![NejiQuad 全体(Fusion 360)](docs/images/oblique.png)
+
 <p>
-  <img src="docs/images/legs_closeup.png" alt="NejiQuad の脚まわり(Fusion 360)" width="49%">
-  <img src="docs/images/neutral_pose_side.png" alt="全サーボ 1500µs の中立姿勢を左から見た図" width="49%">
+  <img src="docs/images/front.png" alt="NejiQuad を前方から見た図(LD19 側)" width="49%">
+  <img src="docs/images/side.png" alt="NejiQuad を真横から見た図" width="49%">
 </p>
 
-左: 脚まわり。右: 全サーボ 1500µs(中立)で組んだときの立ち姿勢(左から見た図、単位 mm)。どちらも Fusion 360 の設計画面で、開発中のものです。
+Fusion 360 の設計画面です(開発中、サーボは非表示)。
 
 このリポジトリは NejiQuad の ROS 2 ソフトウェアです(ROS 2 Jazzy / Ubuntu 24.04)。
 
