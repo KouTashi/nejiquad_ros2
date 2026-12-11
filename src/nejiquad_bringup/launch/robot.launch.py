@@ -25,9 +25,9 @@ def generate_launch_description():
         Command(['xacro ', xacro_file, ' use_sim:=false device_id:=', device_id]),
         value_type=str)
 
-    def spawner(name, *extra):
+    def spawner(*args):
         return Node(package='controller_manager', executable='spawner',
-                    arguments=[name, '--controller-manager', '/controller_manager', *extra])
+                    arguments=[*args, '--controller-manager', '/controller_manager'])
 
     def ros2can(condition, *args):
         return Node(package='ros2can', executable='ros2can', name='ros2can_gui',
@@ -53,9 +53,11 @@ def generate_launch_description():
              parameters=[{'robot_description': robot_description}]),
         Node(package='controller_manager', executable='ros2_control_node',
              parameters=[controllers], output='screen'),
-        spawner('joint_state_broadcaster'),
-        spawner('imu_sensor_broadcaster'),
-        spawner('leg_controller'),
+        # One spawner for all active controllers: parallel spawners compete for the spawner lock
+        # and could time out (seen in Gazebo, 2026-12-11).
+        spawner('joint_state_broadcaster', 'imu_sensor_broadcaster', 'leg_controller'),
         spawner('leg_trajectory_controller', '--inactive'),
-        Node(package='nejiquad_gait', executable='gait_node', output='screen'),
+        Node(package='nejiquad_gait', executable='gait_node', output='screen',
+             parameters=[PathJoinSubstitution(
+                 [FindPackageShare('nejiquad_gait'), 'config', 'gait.yaml'])]),
     ])
