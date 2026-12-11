@@ -1,0 +1,54 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100  # Hz
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+    imu_sensor_broadcaster:
+      type: imu_sensor_broadcaster/IMUSensorBroadcaster
+    leg_controller:
+      type: forward_command_controller/ForwardCommandController
+    leg_trajectory_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+imu_sensor_broadcaster:
+  ros__parameters:
+    sensor_name: imu_sensor
+    frame_id: imu_link
+
+# Streams joint positions from nejiquad_gait (std_msgs/Float64MultiArray).
+leg_controller:
+  ros__parameters:
+    interface_name: position
+    joints:
+      - fl_hip_roll_joint
+      - fl_hip_pitch_joint
+      - fl_knee_joint
+      - fr_hip_roll_joint
+      - fr_hip_pitch_joint
+      - fr_knee_joint
+      - rl_hip_roll_joint
+      - rl_hip_pitch_joint
+      - rl_knee_joint
+      - rr_hip_roll_joint
+      - rr_hip_pitch_joint
+      - rr_knee_joint
+
+# For scripted motions (sit / stand tests). Start inactive, switch when needed.
+leg_trajectory_controller:
+  ros__parameters:
+    command_interfaces: [position]
+    state_interfaces: [position]
+    joints:
+      - fl_hip_roll_joint
+      - fl_hip_pitch_joint
+      - fl_knee_joint
+      - fr_hip_roll_joint
+      - fr_hip_pitch_joint
+      - fr_knee_joint
+      - rl_hip_roll_joint
+      - rl_hip_pitch_joint
+      - rl_knee_joint
+      - rr_hip_roll_joint
+      - rr_hip_pitch_joint
+      - rr_knee_joint

@@ -1,0 +1,64 @@
+<?xml version="1.0"?>
+<!--
+  NejiQuad: 12-DOF quadruped (DS3218 x 12).
+  Frames follow REP 103 (x forward, y left, z up).
+  Joint zero = assembly neutral pose (all servos at 1500 us), standing height 180 mm.
+  NOTE: dimensions marked TODO are provisional and must be taken from the
+  Fusion assembly (Quadruped_v1_assembly) joint origins.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="nejiquad">
+  <xacro:arg name="use_sim" default="false"/>
+  <xacro:arg name="device_id" default="50"/>
+
+  <xacro:include filename="$(find nejiquad_description)/urdf/properties.xacro"/>
+  <xacro:include filename="$(find nejiquad_description)/urdf/leg.xacro"/>
+  <xacro:include filename="$(find nejiquad_description)/urdf/nejiquad.ros2_control.xacro"/>
+
+  <link name="base_footprint"/>
+
+  <link name="base_link">
+    <visual>
+      <geometry><box size="${body_length} ${body_width} ${body_height}"/></geometry>
+      <material name="body_grey"><color rgba="0.75 0.75 0.75 1.0"/></material>
+    </visual>
+    <collision>
+      <geometry><box size="${body_length} ${body_width} ${body_height}"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="${body_mass}"/>
+      <inertia ixx="${body_mass*(body_width**2+body_height**2)/12}" ixy="0" ixz="0"
+               iyy="${body_mass*(body_length**2+body_height**2)/12}" iyz="0"
+               izz="${body_mass*(body_length**2+body_width**2)/12}"/>
+    </inertial>
+  </link>
+
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${base_height}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- IMU on the XIAO STM32C5 board. TODO: actual board position -->
+  <link name="imu_link"/>
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="${imu_x} 0 ${imu_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- LD19 LiDAR on the front lid -->
+  <link name="lidar_link"/>
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="${lidar_x} 0 ${lidar_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- prefix, x sign (front=+1), y sign (left=+1) -->
+  <xacro:leg prefix="fl" fx="1" fy="1"/>
+  <xacro:leg prefix="fr" fx="1" fy="-1"/>
+  <xacro:leg prefix="rl" fx="-1" fy="1"/>
+  <xacro:leg prefix="rr" fx="-1" fy="-1"/>
+
+  <xacro:nejiquad_ros2_control use_sim="$(arg use_sim)" device_id="$(arg device_id)"/>
+</robot>

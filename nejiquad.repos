@@ -1,0 +1,5 @@
+repositories:
+  external/ros2can:
+    type: git
+    url: https://github.com/KouTashi/ros2can-nejiquad.git
+    version: main

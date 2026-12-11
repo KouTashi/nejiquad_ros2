@@ -1,0 +1,93 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="cyl_inertia" params="m r h">
+    <inertia ixx="${m*(3*r*r+h*h)/12}" ixy="0" ixz="0"
+             iyy="${m*(3*r*r+h*h)/12}" iyz="0" izz="${m*r*r/2}"/>
+  </xacro:macro>
+
+  <!-- One 3-DOF leg: hip_roll (x axis) -> hip_pitch (y axis) -> knee (y axis).
+       Zero angles = neutral pose; the straight-down links are a placeholder
+       until the neutral-pose geometry is copied from Fusion. -->
+  <xacro:macro name="leg" params="prefix fx fy">
+    <xacro:if value="${fx > 0}">
+      <xacro:property name="pitch_lower" value="${front_pitch_lower}"/>
+      <xacro:property name="pitch_upper" value="${front_pitch_upper}"/>
+    </xacro:if>
+    <xacro:unless value="${fx > 0}">
+      <xacro:property name="pitch_lower" value="${rear_pitch_lower}"/>
+      <xacro:property name="pitch_upper" value="${rear_pitch_upper}"/>
+    </xacro:unless>
+
+    <link name="${prefix}_hip_link">
+      <inertial>
+        <mass value="${hip_mass}"/>
+        <xacro:cyl_inertia m="${hip_mass}" r="0.02" h="0.04"/>
+      </inertial>
+    </link>
+    <joint name="${prefix}_hip_roll_joint" type="revolute">
+      <parent link="base_link"/>
+      <child link="${prefix}_hip_link"/>
+      <origin xyz="${fx*hip_x} ${fy*hip_y} ${hip_z}" rpy="0 0 0"/>
+      <axis xyz="1 0 0"/>
+      <limit lower="${-roll_limit}" upper="${roll_limit}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    </joint>
+
+    <link name="${prefix}_thigh_link">
+      <visual>
+        <origin xyz="0 0 ${-thigh_length/2}"/>
+        <geometry><box size="0.020 0.016 ${thigh_length}"/></geometry>
+        <material name="leg_white"><color rgba="0.95 0.95 0.95 1.0"/></material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 ${-thigh_length/2}"/>
+        <geometry><box size="0.020 0.016 ${thigh_length}"/></geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0 0 ${-thigh_length/2}"/>
+        <mass value="${thigh_mass}"/>
+        <xacro:cyl_inertia m="${thigh_mass}" r="0.015" h="${thigh_length}"/>
+      </inertial>
+    </link>
+    <joint name="${prefix}_hip_pitch_joint" type="revolute">
+      <parent link="${prefix}_hip_link"/>
+      <child link="${prefix}_thigh_link"/>
+      <origin xyz="0 ${fy*roll_to_pitch_y} 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="${pitch_lower}" upper="${pitch_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    </joint>
+
+    <link name="${prefix}_shank_link">
+      <visual>
+        <origin xyz="0 0 ${-shank_length/2}"/>
+        <geometry><box size="0.016 0.011 ${shank_length}"/></geometry>
+        <material name="leg_white"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 ${-shank_length/2}"/>
+        <geometry><box size="0.016 0.011 ${shank_length}"/></geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0 0 ${-shank_length/2}"/>
+        <mass value="${shank_mass}"/>
+        <xacro:cyl_inertia m="${shank_mass}" r="0.008" h="${shank_length}"/>
+      </inertial>
+    </link>
+    <joint name="${prefix}_knee_joint" type="revolute">
+      <parent link="${prefix}_thigh_link"/>
+      <child link="${prefix}_shank_link"/>
+      <origin xyz="0 0 ${-thigh_length}" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="${knee_lower}" upper="${knee_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    </joint>
+
+    <link name="${prefix}_foot_link">
+      <visual><geometry><sphere radius="${foot_radius}"/></geometry><material name="leg_white"/></visual>
+      <collision><geometry><sphere radius="${foot_radius}"/></geometry></collision>
+    </link>
+    <joint name="${prefix}_foot_joint" type="fixed">
+      <parent link="${prefix}_shank_link"/>
+      <child link="${prefix}_foot_link"/>
+      <origin xyz="0 0 ${-shank_length}" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+</robot>

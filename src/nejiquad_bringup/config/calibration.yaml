@@ -1,0 +1,18 @@
+# Joint angle [rad] -> servo pulse [us], sent to ros2can serial_tx_<id> slots 0..11
+#   pulse = neutral_us + direction * us_per_rad * angle, clamped to [min_us, max_us]
+# Zero angle = assembly neutral pose (all servos assembled at 1500 us).
+# us_per_rad default 424.4 = 2000 us / 270 deg. Measure each servo and update.
+# channel = slot index in the ros2can frame (= PCA9685 output). TODO: confirm channel order against the board wiring and right-leg directions on hardware.
+joints:
+  fl_hip_roll_joint:  {channel: 0,  neutral_us: 1500, us_per_rad: 424.4, direction: 1,  min_us: 1000, max_us: 2000}
+  fl_hip_pitch_joint: {channel: 1,  neutral_us: 1500, us_per_rad: 424.4, direction: 1,  min_us: 900,  max_us: 2100}
+  fl_knee_joint:      {channel: 2,  neutral_us: 1500, us_per_rad: 424.4, direction: 1,  min_us: 900,  max_us: 2100}
+  fr_hip_roll_joint:  {channel: 3,  neutral_us: 1500, us_per_rad: 424.4, direction: -1, min_us: 1000, max_us: 2000}
+  fr_hip_pitch_joint: {channel: 4,  neutral_us: 1500, us_per_rad: 424.4, direction: -1, min_us: 900,  max_us: 2100}
+  fr_knee_joint:      {channel: 5,  neutral_us: 1500, us_per_rad: 424.4, direction: -1, min_us: 900,  max_us: 2100}
+  rl_hip_roll_joint:  {channel: 6,  neutral_us: 1500, us_per_rad: 424.4, direction: 1,  min_us: 1000, max_us: 2000}
+  rl_hip_pitch_joint: {channel: 7,  neutral_us: 1500, us_per_rad: 424.4, direction: 1,  min_us: 900,  max_us: 2100}
+  rl_knee_joint:      {channel: 8,  neutral_us: 1500, us_per_rad: 424.4, direction: 1,  min_us: 900,  max_us: 2100}
+  rr_hip_roll_joint:  {channel: 9,  neutral_us: 1500, us_per_rad: 424.4, direction: -1, min_us: 1000, max_us: 2000}
+  rr_hip_pitch_joint: {channel: 10, neutral_us: 1500, us_per_rad: 424.4, direction: -1, min_us: 900,  max_us: 2100}
+  rr_knee_joint:      {channel: 11, neutral_us: 1500, us_per_rad: 424.4, direction: -1, min_us: 900,  max_us: 2100}

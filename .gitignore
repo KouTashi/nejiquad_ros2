@@ -1,0 +1,9 @@
+build/
+install/
+log/
+__pycache__/
+*.pyc
+.vscode/
+.pytest_cache/
+# imported by vcs (nejiquad.repos)
+src/external/

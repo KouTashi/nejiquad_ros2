@@ -1,0 +1,7 @@
+<library path="nejiquad_hardware">
+  <class name="nejiquad_hardware/NejiQuadSystem"
+         type="nejiquad_hardware::NejiQuadSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>NejiQuad servos + IMU via XIAO STM32C5 (through ros2can).</description>
+  </class>
+</library>

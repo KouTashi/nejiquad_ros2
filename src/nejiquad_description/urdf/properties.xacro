@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<!-- All lengths in metres, angles in radians. TODO values are provisional. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Body shell 252 x 66 x 60 mm -->
+  <xacro:property name="body_length" value="0.252"/>
+  <xacro:property name="body_width" value="0.066"/>
+  <xacro:property name="body_height" value="0.060"/>
+  <xacro:property name="body_mass" value="1.0"/>          <!-- TODO: Fusion physical properties -->
+  <xacro:property name="base_height" value="0.150"/>       <!-- TODO: hip axis height in neutral pose -->
+
+  <!-- Hip roll axis position relative to base_link. TODO: from Fusion joints -->
+  <xacro:property name="hip_x" value="0.0915"/>
+  <xacro:property name="hip_y" value="0.033"/>
+  <xacro:property name="hip_z" value="0.0"/>
+  <!-- Roll axis is tilted 20 deg inward (vertical servo). TODO: model tilt -->
+  <xacro:property name="roll_tilt" value="${radians(20)}"/>
+
+  <!-- Roll axis to pitch axis offset (lateral). TODO -->
+  <xacro:property name="roll_to_pitch_y" value="0.040"/>
+  <xacro:property name="thigh_length" value="0.100"/>
+  <xacro:property name="shank_length" value="0.110"/>      <!-- TODO: knee axis to foot contact -->
+  <xacro:property name="foot_radius" value="0.008"/>
+
+  <xacro:property name="hip_mass" value="0.12"/>           <!-- TODO -->
+  <xacro:property name="thigh_mass" value="0.12"/>         <!-- TODO -->
+  <xacro:property name="shank_mass" value="0.05"/>         <!-- TODO -->
+
+  <!-- Joint limits (Fusion assembly limits, left-leg sign convention) -->
+  <xacro:property name="roll_limit" value="${radians(25)}"/>
+  <xacro:property name="front_pitch_lower" value="${radians(-60)}"/>
+  <xacro:property name="front_pitch_upper" value="${radians(60)}"/>
+  <xacro:property name="rear_pitch_lower" value="${radians(-75)}"/>
+  <xacro:property name="rear_pitch_upper" value="${radians(60)}"/>
+  <xacro:property name="knee_lower" value="${radians(-60)}"/>   <!-- fold -->
+  <xacro:property name="knee_upper" value="${radians(45)}"/>    <!-- extend -->
+
+  <!-- DS3218 @6.8V: ~21.5 kg*cm = 2.1 N*m, ~0.13 s/60deg -->
+  <xacro:property name="servo_effort" value="2.1"/>
+  <xacro:property name="servo_velocity" value="8.0"/>
+
+  <xacro:property name="imu_x" value="-0.030"/>
+  <xacro:property name="imu_z" value="0.010"/>
+  <xacro:property name="lidar_x" value="0.096"/>
+  <xacro:property name="lidar_z" value="0.068"/>           <!-- TODO: lid top + LD19 scan plane -->
+</robot>

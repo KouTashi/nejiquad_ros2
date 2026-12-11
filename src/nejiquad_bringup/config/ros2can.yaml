@@ -1,0 +1,15 @@
+# Parameters for ros2can (fork: KouTashi/ros2can-nejiquad) when used with NejiQuad.
+ros2can_gui:
+  ros__parameters:
+    rx_timeout_sec: 2.0
+    reconnect_interval_sec: 3.0
+    scan_interval_ms: 5000
+    probe_timeout_sec: 2.0
+    probe_settle_sec: 0.5
+    # Sends all-zero slots when serial_tx_50 stops. For NejiQuad, 0 us = PWM off
+    # (servos go limp), so this is the safe side. Must be longer than 1/50 Hz.
+    tx_watchdog_sec: 0.2
+    # Exclude the LD19 LiDAR USB-UART adapter (set the real path on the robot).
+    excluded_ports: []
+    device_profile_map:
+      - "50:nejiquad_stm32c5"

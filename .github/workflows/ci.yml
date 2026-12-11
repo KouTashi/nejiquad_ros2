@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    container: ros:jazzy
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src/nejiquad_ros2
+      - name: Import dependencies
+        run: |
+          apt-get update
+          apt-get install -y python3-vcstool
+          cd src && vcs import < nejiquad_ros2/nejiquad.repos
+      - name: Install rosdep dependencies
+        run: |
+          rosdep update
+          rosdep install --from-paths src --ignore-src -y --rosdistro jazzy
+      - name: Build
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build --event-handlers console_direct+ --packages-up-to nejiquad_bringup nejiquad_gazebo
+      - name: Test
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon test --packages-select nejiquad_description nejiquad_hardware nejiquad_gait --event-handlers console_direct+
+          colcon test-result --verbose
