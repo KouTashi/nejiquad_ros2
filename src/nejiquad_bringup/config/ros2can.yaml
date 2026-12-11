@@ -11,5 +11,11 @@ ros2can_gui:
     tx_watchdog_sec: 0.2
     # Exclude the LD19 LiDAR USB-UART adapter (set the real path on the robot).
     excluded_ports: []
-    device_profile_map:
-      - "50:nejiquad_stm32c5"
+    # Joystick (joy topic) limits for cmd_vel / body_pose published by the ros2can GUI.
+    joy_max_linear: 0.15
+    joy_max_lateral: 0.08
+    joy_max_angular: 0.8
+    joy_max_tilt_deg: 15.0
+    joy_max_yaw_deg: 15.0
+    joy_max_height: 0.03
+    # device_id and calibration_file are passed from robot.launch.py.

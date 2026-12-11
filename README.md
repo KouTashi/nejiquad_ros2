@@ -59,7 +59,16 @@ ros2 launch nejiquad_gazebo sim.launch.py
 
 # 実機(ros2can を --nogui で起動。GUI で見たいときは ros2can_gui:=true)
 ros2 launch nejiquad_bringup robot.launch.py
+
+# 実機 + GUI + ジョイスティック
+ros2 launch nejiquad_bringup robot.launch.py ros2can_gui:=true joy:=true
 ```
+
+ros2can の GUI(NejiQuad 専用)では、関節ごとの角度操作とキャリブレーションができ、
+保存すると `nejiquad_bringup/config/calibration.yaml` が書き換わります(`colcon build --symlink-install`
+でビルドしておくと src 側のファイルに保存されます。反映は ros2_control の再起動後)。
+ジョイスティックは LB+スティックで `cmd_vel`、RB+スティックで `body_pose`(胴体の傾き・高さ)、B で E-STOP です。
+詳しくは [ros2can-nejiquad のマニュアル](https://github.com/KouTashi/ros2can-nejiquad/blob/main/docs/index.md)。
 
 `/dev/ttyACM*` を使うには `sudo usermod -aG dialout $USER` が必要です(初回のみ、再ログイン後に有効)。
 

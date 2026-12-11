@@ -17,6 +17,10 @@ def generate_launch_description():
         [FindPackageShare('nejiquad_bringup'), 'config', 'controllers.yaml'])
     ros2can_config = PathJoinSubstitution(
         [FindPackageShare('nejiquad_bringup'), 'config', 'ros2can.yaml'])
+    # The ros2can GUI edits and saves this file. Build with --symlink-install so that
+    # the share path points at the source file and the saved values survive a rebuild.
+    calibration = PathJoinSubstitution(
+        [FindPackageShare('nejiquad_bringup'), 'config', 'calibration.yaml'])
     robot_description = ParameterValue(
         Command(['xacro ', xacro_file, ' use_sim:=false device_id:=', device_id]),
         value_type=str)
@@ -27,7 +31,11 @@ def generate_launch_description():
 
     def ros2can(condition, *args):
         return Node(package='ros2can', executable='ros2can', name='ros2can_gui',
-                    output='screen', parameters=[ros2can_config], arguments=list(args),
+                    output='screen', arguments=list(args),
+                    parameters=[ros2can_config, {
+                        'device_id': ParameterValue(device_id, value_type=int),
+                        'calibration_file': calibration,
+                    }],
                     condition=condition)
 
     return LaunchDescription([
@@ -35,6 +43,10 @@ def generate_launch_description():
                               description='ros2can device id of the STM32C5 board'),
         DeclareLaunchArgument('ros2can_gui', default_value='false',
                               description='true: ros2can GUI, false: --nogui console'),
+        DeclareLaunchArgument('joy', default_value='false',
+                              description='true: start joy_node (the ros2can GUI turns it into '
+                                          'cmd_vel / body_pose)'),
+        Node(package='joy', executable='joy_node', condition=IfCondition(LaunchConfiguration('joy'))),
         ros2can(IfCondition(gui)),
         ros2can(UnlessCondition(gui), '--nogui'),
         Node(package='robot_state_publisher', executable='robot_state_publisher',
