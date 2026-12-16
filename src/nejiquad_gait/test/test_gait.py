@@ -127,23 +127,3 @@ def test_stand_height_parameter():
     assert c.stand_height == 0.15
     out = run(c, c.p.stand_up_time + 0.1)[-1]
     assert out.feet[0][2] == pytest.approx(-0.15)
-
-
-def test_rear_height_offset_lowers_rear_feet_only():
-    c = GaitController(params=GaitParams(rear_height_offset=0.01))
-    run(c, c.p.stand_up_time + 0.1)
-    out = c.update(DT, (0, 0, 0))
-    front_z = [out.feet[i][2] for i in range(4) if LEG_FRONT[i]]
-    rear_z = [out.feet[i][2] for i in range(4) if not LEG_FRONT[i]]
-    for f, r in zip(front_z, rear_z):
-        assert r == pytest.approx(f - 0.01)
-
-
-def test_rear_step_height_lifts_rear_feet_higher():
-    c = GaitController(params=GaitParams(step_height=0.03, rear_step_height=0.05))
-    run(c, c.p.stand_up_time + 0.1)
-    outs = run(c, 2.0, (0.1, 0, 0))
-    ground = c._nominal(0)[2]
-    lift = [max(o.feet[i][2] for o in outs) - ground for i in range(4)]
-    assert lift[0] == pytest.approx(0.03, abs=2e-3)
-    assert lift[2] == pytest.approx(0.05, abs=2e-3)

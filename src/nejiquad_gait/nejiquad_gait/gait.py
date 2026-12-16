@@ -48,11 +48,6 @@ class GaitParams:
     period: float = 0.5           # one full trot cycle [s]
     duty: float = 0.5
     step_height: float = 0.030
-    # Rear legs only (real robot, 2026-12-17: the rear feet dragged because the joints flex under
-    # load and the rear of the body sags). 0 = same as step_height.
-    rear_step_height: float = 0.0
-    # Rear feet this much lower than the front feet (raises the rear of the body) [m].
-    rear_height_offset: float = 0.0
     max_vx: float = 0.15          # [m/s]
     max_vy: float = 0.08
     max_wz: float = 0.8           # [rad/s]
@@ -155,14 +150,7 @@ class GaitController:
     # --------------------------------------------------------------- internals
     def _nominal(self, i: int) -> Vec3:
         hx, hy, hz = self.hips[i]
-        rear = 0.0 if LEG_FRONT[i] else self.p.rear_height_offset
-        return (hx + self.foot_x, hy + LEG_SIDE[i] * self.g.roll_to_pitch_y,
-                hz - self.height - rear)
-
-    def _step_height(self, i: int) -> float:
-        if not LEG_FRONT[i] and self.p.rear_step_height > 0.0:
-            return self.p.rear_step_height
-        return self.p.step_height
+        return (hx + self.foot_x, hy + LEG_SIDE[i] * self.g.roll_to_pitch_y, hz - self.height)
 
     def _clamp_cmd(self, cmd: Sequence[float]) -> List[float]:
         p = self.p
@@ -216,7 +204,7 @@ class GaitController:
                 touch = (nom[0] - fv[0] * t_stance / 2, nom[1] - fv[1] * t_stance / 2)
                 b = s * s * (3.0 - 2.0 * s)  # cubic Bezier with control points p0, p0, p1, p1
                 p0 = self.lift_off[i]
-                lift = self._step_height(i) * 64.0 * (s * (1.0 - s)) ** 3
+                lift = p.step_height * 64.0 * (s * (1.0 - s)) ** 3
                 self.feet[i] = (p0[0] + (touch[0] - p0[0]) * b,
                                 p0[1] + (touch[1] - p0[1]) * b,
                                 nom[2] + lift)

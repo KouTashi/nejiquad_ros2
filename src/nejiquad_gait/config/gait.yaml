@@ -22,11 +22,7 @@ gait_node:
     # Peak joint speed ~3.3 rad/s straight, 4 rad/s when combining vx+vy+wz (was ~6).
     period: 1.0                 # full cycle; each diagonal pair swings for period * (1 - duty)
     duty: 0.5
-    step_height: 0.035          # was 0.030
-    # Rear feet dragged on the real robot (2026-12-17): the joints flex under load and the rear
-    # of the body sags. Lift the rear feet higher and raise the rear of the body a little.
-    rear_step_height: 0.050     # 0 = same as step_height
-    rear_height_offset: 0.010   # rear feet 10 mm lower than the front -> rear body 10 mm higher
+    step_height: 0.030
     max_vx: 0.14                # stride 70 mm (was 0.15 at period 0.5 = 38 mm)
     max_vy: 0.07
     max_wz: 0.7
@@ -41,4 +37,4 @@ gait_node:
     pose_rate_lin: 0.10
     pose_rate_ang: 1.0
     # Final output
-    max_joint_speed: 6.0        # rear knee needs ~5.2 rad/s for the 50 mm lift; DS3218 no-load ~8
+    max_joint_speed: 5.0        # was 7.0; DS3218 no-load ~8 rad/s
