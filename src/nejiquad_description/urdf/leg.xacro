@@ -6,8 +6,9 @@
   </xacro:macro>
 
   <!-- One 3-DOF leg: hip_roll (x axis) -> hip_pitch (y axis) -> knee (y axis).
-       Zero angles = neutral pose; the straight-down links are a placeholder
-       until the neutral-pose geometry is copied from Fusion. -->
+       Zero angles = assembly neutral pose (all servos 1500 us): the thigh is pitched
+       neutral_pitch backward and the knee folded by neutral_knee, as in the Fusion assembly.
+       Must match nejiquad_gait/leg_kinematics.py (LegGeometry.neutral_*). -->
   <xacro:macro name="leg" params="prefix fx fy">
     <xacro:if value="${fx > 0}">
       <xacro:property name="pitch_lower" value="${front_pitch_lower}"/>
@@ -51,7 +52,7 @@
     <joint name="${prefix}_hip_pitch_joint" type="revolute">
       <parent link="${prefix}_hip_link"/>
       <child link="${prefix}_thigh_link"/>
-      <origin xyz="0 ${fy*roll_to_pitch_y} 0" rpy="0 0 0"/>
+      <origin xyz="0 ${fy*roll_to_pitch_y} 0" rpy="0 ${neutral_pitch} 0"/>
       <axis xyz="0 1 0"/>
       <limit lower="${pitch_lower}" upper="${pitch_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
     </joint>
@@ -75,7 +76,7 @@
     <joint name="${prefix}_knee_joint" type="revolute">
       <parent link="${prefix}_thigh_link"/>
       <child link="${prefix}_shank_link"/>
-      <origin xyz="0 0 ${-thigh_length}" rpy="0 0 0"/>
+      <origin xyz="0 0 ${-thigh_length}" rpy="0 ${neutral_knee} 0"/>
       <axis xyz="0 1 0"/>
       <limit lower="${knee_lower}" upper="${knee_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
     </joint>

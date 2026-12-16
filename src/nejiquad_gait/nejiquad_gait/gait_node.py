@@ -1,61 +1,128 @@
-"""Gait node: cmd_vel -> foot targets -> IK -> 12 joint positions.
+"""Gait node: cmd_vel + body_pose -> trot gait -> IK -> 12 joint positions.
 
-Current state: stands up from the sit pose with a smooth ramp and holds.
-TODO: trot gait (Bezier swing), body pose commands, IMU levelling.
+Subscribes
+  cmd_vel   geometry_msgs/Twist  linear.x, linear.y [m/s], angular.z [rad/s]. Zeroed when no
+                                 message arrives for ``cmd_vel_timeout`` seconds.
+  body_pose geometry_msgs/Pose   body shift / height / tilt relative to the standing pose:
+                                 position.x, .y [m], position.z = height change (+ = up) [m],
+                                 orientation = roll / pitch / yaw. Held until the next message.
+Publishes
+  leg_controller/commands  std_msgs/Float64MultiArray  joint angles (neutral = 0)
+  gait/state               std_msgs/String             stand_up / stand / walk
+  With ``preview:=true`` (RViz without ros2_control):
+  joint_states             sensor_msgs/JointState
+  tf odom -> base_footprint (dead reckoning from the command)
+
+Limits (speed, pose range, joint ranges, servo speed) are applied inside GaitController, so every
+source (joystick GUI, teleop, Nav2) goes through the same checks.
 """
 
+import dataclasses
 import math
 
 import rclpy
-from geometry_msgs.msg import Twist
+from geometry_msgs.msg import Pose, TransformStamped, Twist
 from rclpy.node import Node
-from std_msgs.msg import Float64MultiArray
+from sensor_msgs.msg import JointState
+from std_msgs.msg import Float64MultiArray, String
+from tf2_ros import TransformBroadcaster
 
-from nejiquad_gait.leg_kinematics import LegGeometry, inverse_kinematics
-
-# Leg order must match the controller joint order: fl, fr, rl, rr.
-LEG_SIDES = (1, -1, 1, -1)
+from nejiquad_gait.gait import BodyPose, GaitController, GaitParams
+from nejiquad_gait.leg_kinematics import LegGeometry
 
 
 class GaitNode(Node):
 
     def __init__(self):
         super().__init__('gait_node')
-        self.geom = LegGeometry(
+        geom = LegGeometry(
             roll_to_pitch_y=self.declare_parameter('roll_to_pitch_y', 0.040).value,
             thigh=self.declare_parameter('thigh_length', 0.100).value,
-            shank=self.declare_parameter('shank_length', 0.110).value,
+            shank=self.declare_parameter('shank_length', 0.11435).value,
+            neutral_pitch=math.radians(self.declare_parameter('neutral_pitch_deg', 38.0).value),
+            neutral_knee=math.radians(self.declare_parameter('neutral_knee_deg', -72.1).value),
         )
-        self.sit_height = self.declare_parameter('sit_height', 0.12).value
-        self.stand_height = self.declare_parameter('stand_height', 0.18).value
-        self.stand_time = self.declare_parameter('stand_up_time', 3.0).value
+        values = {}
+        for f in dataclasses.fields(GaitParams):
+            default = f.default if f.default is not None else 0.0  # stand_height 0 = neutral
+            values[f.name] = float(self.declare_parameter(f.name, float(default)).value)
+        params = GaitParams(**values)
+        self.gait = GaitController(geom, params)
+        self.get_logger().info(
+            f'stand height {self.gait.stand_height * 1000:.0f} mm (hip -> foot)')
+
         rate_hz = self.declare_parameter('rate_hz', 50.0).value
+        self.cmd_timeout = self.declare_parameter('cmd_vel_timeout', 0.5).value
+        self.preview = self.declare_parameter('preview', False).value
 
         self.pub = self.create_publisher(Float64MultiArray, 'leg_controller/commands', 10)
-        self.cmd_vel = Twist()
+        self.state_pub = self.create_publisher(String, 'gait/state', 10)
+        if self.preview:
+            self.js_pub = self.create_publisher(JointState, 'joint_states', 10)
+            self.tf = TransformBroadcaster(self)
+
+        self.cmd = (0.0, 0.0, 0.0)
+        self.cmd_stamp = None
+        self.pose = BodyPose()
+        self.last_state = ''
         self.create_subscription(Twist, 'cmd_vel', self._on_cmd_vel, 10)
-        self.start = self.get_clock().now()
-        self.create_timer(1.0 / rate_hz, self._on_timer)
+        self.create_subscription(Pose, 'body_pose', self._on_body_pose, 10)
+        self.dt = 1.0 / rate_hz
+        self.create_timer(self.dt, self._on_timer)
 
     def _on_cmd_vel(self, msg: Twist) -> None:
-        self.cmd_vel = msg
+        self.cmd = (msg.linear.x, msg.linear.y, msg.angular.z)
+        self.cmd_stamp = self.get_clock().now()
+
+    def _on_body_pose(self, msg: Pose) -> None:
+        q = msg.orientation
+        if q.x == 0.0 and q.y == 0.0 and q.z == 0.0 and q.w == 0.0:
+            roll = pitch = yaw = 0.0  # unset quaternion
+        else:
+            roll, pitch, yaw = _quat_to_rpy(q.x, q.y, q.z, q.w)
+        p = msg.position
+        self.pose = BodyPose(p.x, p.y, p.z, roll, pitch, yaw)
 
     def _on_timer(self) -> None:
-        t = (self.get_clock().now() - self.start).nanoseconds * 1e-9
-        a = min(max(t / self.stand_time, 0.0), 1.0)
-        s = 0.5 - 0.5 * math.cos(math.pi * a)  # smooth 0 -> 1
-        height = self.sit_height + (self.stand_height - self.sit_height) * s
+        now = self.get_clock().now()
+        cmd = self.cmd
+        if self.cmd_stamp is None or (now - self.cmd_stamp).nanoseconds * 1e-9 > self.cmd_timeout:
+            cmd = (0.0, 0.0, 0.0)
+        out = self.gait.update(self.dt, cmd, self.pose)
 
-        data = []
-        for side in LEG_SIDES:
-            foot = (0.0, side * self.geom.roll_to_pitch_y, -height)
-            q = inverse_kinematics(self.geom, side, foot)
-            if q is None:
-                self.get_logger().error(f'IK failed (height {height:.3f})',
-                                        throttle_duration_sec=1.0)
-                return
-            data.extend(q)
-        self.pub.publish(Float64MultiArray(data=data))
+        if any(out.ik_failed):
+            self.get_logger().warn('foot target out of reach, pulled back',
+                                   throttle_duration_sec=1.0)
+        self.pub.publish(Float64MultiArray(data=out.joints))
+        if out.state != self.last_state:
+            self.get_logger().info(f'gait state: {out.state}')
+            self.last_state = out.state
+        self.state_pub.publish(String(data=out.state))
+
+        if self.preview:
+            stamp = now.to_msg()
+            js = JointState()
+            js.header.stamp = stamp
+            js.name = self.gait.joint_names()
+            js.position = out.joints
+            self.js_pub.publish(js)
+            x, y, yaw = self.gait.odom
+            tf = TransformStamped()
+            tf.header.stamp = stamp
+            tf.header.frame_id = 'odom'
+            tf.child_frame_id = 'base_footprint'
+            tf.transform.translation.x = x
+            tf.transform.translation.y = y
+            tf.transform.rotation.z = math.sin(yaw / 2)
+            tf.transform.rotation.w = math.cos(yaw / 2)
+            self.tf.sendTransform(tf)
+
+
+def _quat_to_rpy(x, y, z, w):
+    roll = math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y))
+    pitch = math.asin(max(-1.0, min(1.0, 2 * (w * y - z * x))))
+    yaw = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+    return roll, pitch, yaw
 
 
 def main(args=None):
