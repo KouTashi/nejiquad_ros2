@@ -55,7 +55,7 @@ def test_walk_stays_in_limits_and_reaches_feet(cmd):
 def test_trot_pairs_alternate():
     c = standing()
     outs = run(c, 2.0, (0.1, 0, 0))
-    nom_z = -c.stand_height
+    nom_z = c.p.hip_z - c.stand_height  # feet are in base_link, stand_height from the roll axis
     lifted = [[o.feet[i][2] > nom_z + 5e-3 for i in range(4)] for o in outs]
     for fl, fr, rl, rr in lifted:
         assert fl == rr and fr == rl
@@ -92,7 +92,7 @@ def test_body_height_moves_all_feet():
     c = standing()
     out = run(c, 2.0, pose=BodyPose(z=-0.03))[-1]
     for f in out.feet:
-        assert f[2] == pytest.approx(-c.stand_height + 0.03, abs=1e-6)
+        assert f[2] == pytest.approx(c.p.hip_z - c.stand_height + 0.03, abs=1e-6)
 
 
 def test_body_pitch_nose_down():
@@ -126,4 +126,4 @@ def test_stand_height_parameter():
     c = GaitController(params=GaitParams(stand_height=0.15))
     assert c.stand_height == 0.15
     out = run(c, c.p.stand_up_time + 0.1)[-1]
-    assert out.feet[0][2] == pytest.approx(-0.15)
+    assert out.feet[0][2] == pytest.approx(c.p.hip_z - 0.15)
