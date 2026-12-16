@@ -1,39 +1,46 @@
 <?xml version="1.0"?>
-<!-- All lengths in metres, angles in radians. TODO values are provisional. -->
+<!-- All lengths in metres, angles in radians.
+     Source: Fusion assembly Quadruped_v1_assembly_C2 (C body + ext20 roll U plates + horn 1.2 mm),
+     read 2026-12-17. Ground = z 0 in CAD, robot centre = x 0 / y 0. Joint zero = CAD pose =
+     all servos at 1500 us. Masses / inertias / meshes are generated: inertial.xacro, meshes/. -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
-  <!-- Body shell 252 x 66 x 60 mm -->
-  <xacro:property name="body_length" value="0.252"/>
-  <xacro:property name="body_width" value="0.066"/>
-  <xacro:property name="body_height" value="0.060"/>
-  <xacro:property name="body_mass" value="1.0"/>          <!-- TODO: Fusion physical properties -->
-  <!-- Hip pitch axis height in the neutral pose (CAD horn1.2 assembly, 2026-12-11) -->
+  <!-- base_link sits at the hip pitch axis height, centred on the body -->
   <xacro:property name="base_height" value="0.1816"/>
 
-  <!-- Hip roll axis position relative to base_link. TODO: from Fusion joints -->
-  <xacro:property name="hip_x" value="0.0915"/>
-  <xacro:property name="hip_y" value="0.033"/>
-  <xacro:property name="hip_z" value="0.0"/>
-  <!-- Roll axis is tilted 20 deg inward (vertical servo). TODO: model tilt -->
-  <xacro:property name="roll_tilt" value="${radians(20)}"/>
+  <!-- Body collision (CAD shell C2): centre section |x| < 60 mm is 152 mm wide, the neck and the
+       nose (to |x| 165 mm) 120 mm wide; bottom 166.6 mm above the ground, lid top 233.6 mm. -->
+  <xacro:property name="body_bottom" value="${0.1666 - base_height}"/>
+  <xacro:property name="body_top" value="${0.2336 - base_height}"/>
+  <xacro:property name="body_center_half_x" value="0.060"/>
+  <xacro:property name="body_center_half_y" value="0.076"/>
+  <xacro:property name="body_end_half_x" value="0.165"/>
+  <xacro:property name="body_end_half_y" value="0.060"/>
 
-  <!-- Roll axis to pitch axis offset (lateral). TODO -->
-  <xacro:property name="roll_to_pitch_y" value="0.040"/>
+  <!-- Hip roll axis (servo horn of the roll servo): y +-50 mm, 191.6 mm above the ground.
+       hip_x is the pitch axis x (the roll axis runs along x, so its x is free). -->
+  <xacro:property name="hip_x" value="0.1012"/>
+  <xacro:property name="hip_y" value="0.050"/>
+  <xacro:property name="hip_z" value="0.010"/>
+  <!-- Roll axis -> leg plane (foot cylinder centre y 123.2 mm) and pitch axis (10 mm lower).
+       Keep equal to nejiquad_gait LegGeometry / gait.yaml. -->
+  <xacro:property name="roll_to_pitch_y" value="0.0732"/>
+  <xacro:property name="roll_to_pitch_z" value="-0.010"/>
   <xacro:property name="thigh_length" value="0.100"/>
   <!-- Knee axis to foot cylinder centre (CAD horn1.2 assembly) -->
   <xacro:property name="shank_length" value="0.11435"/>
+  <!-- Foot: sideways PLA cylinder r 8 mm, 18 mm long (ends rounded R3 in CAD) -->
   <xacro:property name="foot_radius" value="0.008"/>
+  <xacro:property name="foot_length" value="0.018"/>
   <!-- Neutral pose (joint zero, all servos 1500 us) relative to straight-down links,
        checked against the Fusion horn1.2 assembly (2026-12-11).
        Keep equal to nejiquad_gait LegGeometry.neutral_pitch / neutral_knee. -->
   <xacro:property name="neutral_pitch" value="${radians(38.0)}"/>
   <xacro:property name="neutral_knee" value="${radians(-72.1)}"/>
 
-  <xacro:property name="hip_mass" value="0.12"/>           <!-- TODO -->
-  <xacro:property name="thigh_mass" value="0.12"/>         <!-- TODO -->
-  <xacro:property name="shank_mass" value="0.05"/>         <!-- TODO -->
-
-  <!-- Joint limits (Fusion assembly limits, left-leg sign convention) -->
-  <xacro:property name="roll_limit" value="${radians(25)}"/>
+  <!-- Joint limits (Fusion C2 assembly limits, left-leg sign convention).
+       Roll +-60 since the ext20 U plates. Front legs additionally must not swing back more than
+       30 deg with more than 30 deg outward roll (body clash); nejiquad_gait/joint_limits.py. -->
+  <xacro:property name="roll_limit" value="${radians(60)}"/>
   <xacro:property name="front_pitch_lower" value="${radians(-60)}"/>
   <xacro:property name="front_pitch_upper" value="${radians(60)}"/>
   <xacro:property name="rear_pitch_lower" value="${radians(-75)}"/>
@@ -45,8 +52,9 @@
   <xacro:property name="servo_effort" value="2.1"/>
   <xacro:property name="servo_velocity" value="8.0"/>
 
-  <xacro:property name="imu_x" value="-0.030"/>
+  <xacro:property name="imu_x" value="-0.030"/>            <!-- TODO: XIAO board position -->
   <xacro:property name="imu_z" value="0.010"/>
+  <!-- LD19 (planned, not mounted yet): CAD head centre 259 mm above the ground -->
   <xacro:property name="lidar_x" value="0.096"/>
-  <xacro:property name="lidar_z" value="0.068"/>           <!-- TODO: lid top + LD19 scan plane -->
+  <xacro:property name="lidar_z" value="${0.259 - base_height}"/>
 </robot>

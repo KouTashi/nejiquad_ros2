@@ -40,9 +40,10 @@ JOINT_NAMES = [f'{leg}_{j}_joint' for leg in LEG_NAMES for j in ('hip_roll', 'hi
 
 @dataclass
 class GaitParams:
-    hip_x: float = 0.0915         # roll axis position from base_link (URDF hip_x / hip_y)
-    hip_y: float = 0.033
-    stand_height: Optional[float] = None  # hip -> foot centre; None = neutral pose (all 1500 us)
+    hip_x: float = 0.1012         # roll axis position from base_link (URDF hip_x / hip_y / hip_z)
+    hip_y: float = 0.050          # (base_link = pitch axis height; CAD C2 assembly, 2026-12-17)
+    hip_z: float = 0.010
+    stand_height: Optional[float] = None  # roll axis -> foot centre; None = neutral (all 1500 us)
     sit_height: float = 0.12
     stand_up_time: float = 3.0
     period: float = 0.5           # one full trot cycle [s]
@@ -97,7 +98,7 @@ class GaitController:
         neutral_h = -nf[2]
         self.foot_x = nf[0]  # neutral foot is slightly forward of the hip (2.5 mm in CAD)
         self.stand_height = params.stand_height if params.stand_height else neutral_h
-        self.hips = [(fx * params.hip_x, s * params.hip_y, 0.0)
+        self.hips = [(fx * params.hip_x, s * params.hip_y, params.hip_z)
                      for fx, s in zip((1, 1, -1, -1), LEG_SIDE)]
         self.state = 'stand_up'
         self.t_state = 0.0

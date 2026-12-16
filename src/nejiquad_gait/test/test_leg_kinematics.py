@@ -12,7 +12,7 @@ def test_zero_is_straight_down():
     x, y, z = forward_kinematics(G, 1, (0.0, 0.0, 0.0))
     assert x == pytest.approx(0.0)
     assert y == pytest.approx(G.roll_to_pitch_y)
-    assert z == pytest.approx(-(G.thigh + G.shank))
+    assert z == pytest.approx(G.roll_to_pitch_z - (G.thigh + G.shank))
 
 
 @pytest.mark.parametrize('side', [1, -1])
@@ -25,6 +25,26 @@ def test_round_trip(side):
         assert sol is not None
         for a, b in zip(sol, q):
             assert a == pytest.approx(b, abs=1e-9)
+
+
+@pytest.mark.parametrize('side', [1, -1])
+def test_round_trip_wide_roll(side):
+    # ext20: roll up to +-60 deg
+    for roll in (-1.0, -0.6, 0.6, 1.0):
+        q = (roll, 0.4, -1.2)
+        sol = inverse_kinematics(G, side, forward_kinematics(G, side, q))
+        assert sol is not None
+        for a, b in zip(sol, q):
+            assert a == pytest.approx(b, abs=1e-9)
+
+
+def test_roll_rotates_about_roll_axis():
+    # The pitch axis sits below and outside the roll axis: rolling by 90 deg moves the leg plane
+    # offset into -z (left leg) and the pitch-axis drop into +y.
+    x, y, z = forward_kinematics(G, 1, (math.pi / 2, 0.0, 0.0))
+    L = G.thigh + G.shank
+    assert y == pytest.approx(-(G.roll_to_pitch_z - L))
+    assert z == pytest.approx(G.roll_to_pitch_y)
 
 
 def test_out_of_reach():
@@ -45,7 +65,8 @@ def test_neutral_pose_is_standing_below_hip():
     from nejiquad_gait.leg_kinematics import ik_to_joint, neutral_foot
     x, y, z = neutral_foot(G, 1)
     assert x == pytest.approx(0.0, abs=3e-3)       # foot below the hip
-    assert z + (-0.008) == pytest.approx(-0.1816, abs=1e-3)  # CAD: pitch axis 181.6 mm high
+    # CAD (C2): roll axis 191.6 mm above the ground, foot radius 8 mm
+    assert z + (-0.008) == pytest.approx(-0.1916, abs=1e-3)
     q = inverse_kinematics(G, 1, (x, y, z))
     for a in ik_to_joint(G, q):
         assert a == pytest.approx(0.0, abs=1e-9)
