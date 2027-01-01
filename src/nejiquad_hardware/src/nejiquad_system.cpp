@@ -1,7 +1,9 @@
 #include "nejiquad_hardware/nejiquad_system.hpp"
 
 #include <cmath>
+#include <fstream>
 #include <limits>
+#include <sstream>
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
 #include "nejiquad_hardware/ros2can_slots.hpp"
@@ -22,6 +24,18 @@ std::string param_or(const hardware_interface::HardwareInfo & info, const std::s
   auto it = info.hardware_parameters.find(key);
   return it == info.hardware_parameters.end() ? fallback : it->second;
 }
+
+bool read_text(const std::string & path, std::string & out)
+{
+  std::ifstream f(path);
+  if (!f) {
+    return false;
+  }
+  std::stringstream ss;
+  ss << f.rdbuf();
+  out = ss.str();
+  return true;
+}
 }  // namespace
 
 CallbackReturn NejiQuadSystem::on_init(const hardware_interface::HardwareInfo & info)
@@ -34,6 +48,10 @@ CallbackReturn NejiQuadSystem::on_init(const hardware_interface::HardwareInfo & 
     device_id_ = std::stoi(param_or(info_, "device_id", "50"));
     const double hz = std::stod(param_or(info_, "send_rate_hz", "50"));
     rx_timeout_s_ = std::stod(param_or(info_, "rx_timeout_sec", "0.5"));
+    calibration_reload_period_s_ = std::stod(param_or(info_, "calibration_reload_period_sec", "1.0"));
+    if (!std::isfinite(calibration_reload_period_s_) || calibration_reload_period_s_ < 0.0) {
+      throw std::invalid_argument("calibration_reload_period_sec must be 0 (off) or positive");
+    }
     if (hz <= 0.0) {
       throw std::invalid_argument("send_rate_hz must be positive");
     }
@@ -75,22 +93,15 @@ CallbackReturn NejiQuadSystem::on_init(const hardware_interface::HardwareInfo & 
 
 CallbackReturn NejiQuadSystem::on_configure(const rclcpp_lifecycle::State &)
 {
-  std::unordered_map<std::string, JointCalibration> cal;
-  try {
-    cal = load_calibration(calibration_file_);
-  } catch (const std::exception & e) {
-    RCLCPP_FATAL(logger_, "failed to load calibration: %s", e.what());
+  joint_cal_.clear();
+  if (!read_text(calibration_file_, calibration_text_)) {
+    RCLCPP_FATAL(logger_, "cannot read calibration file: %s", calibration_file_.c_str());
     return CallbackReturn::ERROR;
   }
-  joint_cal_.clear();
-  for (const auto & joint : info_.joints) {
-    auto it = cal.find(joint.name);
-    if (it == cal.end()) {
-      RCLCPP_FATAL(logger_, "no calibration for joint '%s'", joint.name.c_str());
-      return CallbackReturn::ERROR;
-    }
-    joint_cal_.push_back(it->second);
+  if (!apply_calibration_text(calibration_text_, true)) {
+    return CallbackReturn::ERROR;
   }
+  since_calibration_check_s_ = 0.0;
 
   rclcpp::NodeOptions options;
   options.arguments({"--ros-args", "-r", "__node:=nejiquad_hardware_" + std::to_string(device_id_)});
@@ -166,6 +177,60 @@ std::vector<hardware_interface::CommandInterface> NejiQuadSystem::export_command
   return out;
 }
 
+bool NejiQuadSystem::apply_calibration_text(const std::string & text, bool quiet)
+{
+  std::vector<std::string> names;
+  for (const auto & joint : info_.joints) {
+    names.push_back(joint.name);
+  }
+  try {
+    auto cal = resolve_calibration(parse_calibration(text, calibration_file_), names);
+    if (!quiet) {
+      for (std::size_t i = 0; i < cal.size() && i < joint_cal_.size(); ++i) {
+        const auto & a = joint_cal_[i];
+        const auto & b = cal[i];
+        if (a.channel != b.channel || a.neutral_us != b.neutral_us || a.direction != b.direction ||
+          a.us_per_rad != b.us_per_rad || a.min_us != b.min_us || a.max_us != b.max_us)
+        {
+          RCLCPP_INFO(logger_, "calibration %s: channel %d -> %d, neutral %.0f -> %.0f us%s",
+            names[i].c_str(), a.channel, b.channel, a.neutral_us, b.neutral_us,
+            a.direction != b.direction ? ", direction flipped" : "");
+        }
+      }
+      RCLCPP_INFO(logger_, "reloaded calibration from %s", calibration_file_.c_str());
+    }
+    joint_cal_ = std::move(cal);
+    return true;
+  } catch (const std::exception & e) {
+    if (quiet) {
+      RCLCPP_FATAL(logger_, "failed to load calibration: %s", e.what());
+    } else {
+      // Also seen for a moment while the GUI is still writing; the finished file differs again.
+      RCLCPP_WARN(logger_, "calibration file changed but was not applied (keeping the old values): %s",
+        e.what());
+    }
+    return false;
+  }
+}
+
+void NejiQuadSystem::maybe_reload_calibration(double dt)
+{
+  if (calibration_reload_period_s_ <= 0.0) {
+    return;
+  }
+  since_calibration_check_s_ += dt;
+  if (since_calibration_check_s_ < calibration_reload_period_s_) {
+    return;
+  }
+  since_calibration_check_s_ = 0.0;
+  std::string text;
+  if (!read_text(calibration_file_, text) || text == calibration_text_) {
+    return;  // missing for a moment, or unchanged
+  }
+  calibration_text_ = text;  // report each broken version once; the next save differs again
+  apply_calibration_text(text, false);
+}
+
 void NejiQuadSystem::on_rx(const std_msgs::msg::Int16MultiArray::SharedPtr msg)
 {
   if (msg->data.size() < s::kNumSlots) {
@@ -218,6 +283,8 @@ return_type NejiQuadSystem::read(const rclcpp::Time &, const rclcpp::Duration & 
     }
     mcu_flags_ = flags;
   }
+
+  maybe_reload_calibration(period.seconds());
 
   // Open loop: report the last command as the joint position.
   for (std::size_t i = 0; i < hw_positions_.size(); ++i) {

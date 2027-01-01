@@ -50,11 +50,22 @@ public:
 private:
   void publish_command(short mode);
   void on_rx(const std_msgs::msg::Int16MultiArray::SharedPtr msg);
+  /// Check and apply calibration text. Returns false (and keeps the old values) on error.
+  bool apply_calibration_text(const std::string & text, bool quiet);
+  void maybe_reload_calibration(double dt);
 
   rclcpp::Logger logger_{rclcpp::get_logger("NejiQuadSystem")};
 
   int device_id_{50};
   std::string calibration_file_;
+  // Calibration saved by the ros2can GUI is applied without restarting ros2_control:
+  // the file is read every calibration_reload_period_s_ (0 = off) and applied when its text
+  // differs from the last text seen. The text, not the modification time, is compared: the GUI
+  // truncates the file and then writes it, and both can get the same (coarse) mtime, so a
+  // half-written read would have hidden the final save and left the old values in use.
+  double calibration_reload_period_s_{1.0};
+  double since_calibration_check_s_{0.0};
+  std::string calibration_text_;
   double send_period_s_{0.02};
   double rx_timeout_s_{0.5};
 

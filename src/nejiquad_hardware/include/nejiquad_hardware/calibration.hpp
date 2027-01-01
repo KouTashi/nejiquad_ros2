@@ -2,6 +2,7 @@
 
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace nejiquad_hardware
 {
@@ -24,5 +25,16 @@ struct JointCalibration
 ///   joints:
 ///     fl_hip_roll_joint: {channel: 0, neutral_us: 1500, direction: 1, ...}
 std::unordered_map<std::string, JointCalibration> load_calibration(const std::string & path);
+
+/// Same as load_calibration, from the YAML text itself. source is only used in error messages.
+std::unordered_map<std::string, JointCalibration> parse_calibration(
+  const std::string & yaml_text, const std::string & source);
+
+/// Pick the calibration of each joint in joint_names order and check it can be used as a whole:
+/// every joint present, channels unique and 0..11, us_per_rad > 0, min_us < max_us,
+/// neutral_us inside [min_us, max_us], all values finite. Throws std::runtime_error otherwise.
+std::vector<JointCalibration> resolve_calibration(
+  const std::unordered_map<std::string, JointCalibration> & cal,
+  const std::vector<std::string> & joint_names);
 
 }  // namespace nejiquad_hardware
