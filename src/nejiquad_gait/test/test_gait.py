@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from nejiquad_gait.gait import BodyPose, GaitController, GaitParams, LEG_FRONT, LEG_SIDE
+from nejiquad_gait.gait import BodyPose, GaitController, GaitParams, LEG_FRONT, LEG_SIDE, LEG_NAMES
 from nejiquad_gait.joint_limits import JointLimits
 
 DT = 0.02
@@ -127,3 +127,81 @@ def test_stand_height_parameter():
     assert c.stand_height == 0.15
     out = run(c, c.p.stand_up_time + 0.1)[-1]
     assert out.feet[0][2] == pytest.approx(-0.15)
+
+
+def test_swing_lifts_with_the_ground():
+    """In the first swing_vertical_fraction of a swing the foot keeps the stance velocity
+    (stays over the same ground point) while it rises."""
+    p = GaitParams(max_accel=100.0)
+    ctrl = standing()
+    run(ctrl, 3.0, cmd=(p.max_vx, 0.0, 0.0))  # steady walking
+    dt = 0.002
+    prev = None
+    seen = 0
+    for _ in range(int(p.period / dt)):
+        ctrl.update(dt, (p.max_vx, 0.0, 0.0))
+        s = ctrl.phase % 0.5 / 0.5  # fl and rr swing in the second half of the cycle
+        i = 0 if ctrl.phase >= 0.5 else 1
+        foot = ctrl.feet[i]
+        if prev is not None and prev[0] == i and 0.01 < s < p.swing_vertical_fraction - 0.01:
+            assert (foot[0] - prev[1][0]) / dt == pytest.approx(-p.max_vx, rel=1e-6)
+            assert foot[2] > prev[1][2]
+            seen += 1
+        prev = (i, foot)
+    assert seen > 10
+
+
+def crawl_standing():
+    c = GaitController(params=GaitParams(gait='crawl'))
+    run(c, c.p.stand_up_time + 0.1)
+    return c
+
+
+def test_crawl_lifts_one_foot_at_a_time_and_sways_away_from_it():
+    c = crawl_standing()
+    a = c.p.crawl_sway
+    seen = set()
+    for _ in range(int(3 * c.p.crawl_period / DT)):
+        c.update(DT, (0.05, 0, 0))
+        up = [i for i in range(4) if c.swinging[i]]
+        assert len(up) <= 1
+        for i in up:
+            seen.add(LEG_NAMES[i])
+            # body shifted to the other side (a left foot up -> body right, y < 0)
+            assert -LEG_SIDE[i] * c.sway > 0.8 * a
+    assert seen == set(LEG_NAMES)
+
+
+def test_crawl_caps_the_stride_and_returns_to_stand():
+    c = crawl_standing()
+    p = c.p
+    run(c, 4.0, (1.0, 0, 0))
+    v_cap = p.crawl_max_stride / ((1 - p.crawl_swing) * p.crawl_period)
+    assert c.vel[0] == pytest.approx(v_cap)
+    run(c, 3 * p.crawl_period)
+    assert c.state == 'stand'
+    run(c, 0.5)
+    assert c.sway == pytest.approx(0.0)
+
+
+def test_walking_trot_has_four_foot_phases():
+    c = GaitController(params=GaitParams(gait='walking_trot'))
+    run(c, c.p.stand_up_time + 0.1)
+    counts = set()
+    for _ in range(int(2 * c.p.period / DT)):
+        c.update(DT, (0.08, 0, 0))
+        counts.add(sum(c.swinging))
+        assert [c.swinging[0], c.swinging[1]] != [True, True]  # never both front feet
+    assert counts == {0, 2}
+
+
+def test_gait_switch_waits_until_the_robot_stands():
+    c = standing()
+    run(c, 1.0, (0.1, 0, 0))
+    assert c.set_gait('crawl') is False
+    assert c.gait == 'trot' and c.pending_gait == 'crawl'
+    run(c, 4.0)
+    assert c.state == 'stand' and c.gait == 'crawl' and c.pending_gait is None
+    assert GaitParams().gait == 'trot'  # the shared default is untouched
+    with pytest.raises(ValueError):
+        c.set_gait('gallop')

@@ -12,9 +12,9 @@ ros2can_gui:
     # Exclude the LD19 LiDAR USB-UART adapter (set the real path on the robot).
     excluded_ports: []
     # Joystick (joy topic) limits for cmd_vel / body_pose published by the ros2can GUI.
-    joy_max_linear: 0.15
-    joy_max_lateral: 0.08
-    joy_max_angular: 0.8
+    joy_max_linear: 0.18   # GUI "max speed" range; gait_node max_vx also limits
+    joy_max_lateral: 0.09
+    joy_max_angular: 0.9
     joy_max_tilt_deg: 15.0
     joy_max_yaw_deg: 15.0
     joy_max_height: 0.03
