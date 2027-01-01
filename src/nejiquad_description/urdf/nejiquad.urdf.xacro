@@ -2,34 +2,42 @@
 <!--
   NejiQuad: 12-DOF quadruped (DS3218 x 12).
   Frames follow REP 103 (x forward, y left, z up).
-  Joint zero = assembly neutral pose (all servos at 1500 us), standing height 180 mm.
-  NOTE: dimensions marked TODO are provisional and must be taken from the
-  Fusion assembly (Quadruped_v1_assembly) joint origins.
+  Joint zero = assembly neutral pose (all servos at 1500 us): hip pitch axis 181.6 mm high.
+  Geometry, meshes and mass properties come from the Fusion assembly Quadruped_v1_assembly_C2
+  (see properties.xacro, inertial.xacro and tools/README.md).
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="nejiquad">
   <xacro:arg name="use_sim" default="false"/>
   <xacro:arg name="device_id" default="50"/>
+  <!-- Foot friction in Gazebo. PLA foot on wooden flooring: ~0.4 (estimate, not measured).
+       Gazebo uses the smaller of the two surfaces (ground plane: 1.0). -->
+  <xacro:arg name="foot_mu" default="0.4"/>
+  <xacro:property name="foot_mu" value="$(arg foot_mu)"/>
 
   <xacro:include filename="$(find nejiquad_description)/urdf/properties.xacro"/>
+  <xacro:include filename="$(find nejiquad_description)/urdf/inertial.xacro"/>
   <xacro:include filename="$(find nejiquad_description)/urdf/leg.xacro"/>
+
+  <material name="print_white"><color rgba="0.92 0.92 0.90 1.0"/></material>
+  <material name="servo_black"><color rgba="0.12 0.12 0.13 1.0"/></material>
+  <material name="horn_silver"><color rgba="0.70 0.72 0.76 1.0"/></material>
   <xacro:include filename="$(find nejiquad_description)/urdf/nejiquad.ros2_control.xacro"/>
 
   <link name="base_footprint"/>
 
+  <!-- Body shell, lids, noses, platform, roll holders, 4 roll servos, electronics -->
   <link name="base_link">
-    <visual>
-      <geometry><box size="${body_length} ${body_width} ${body_height}"/></geometry>
-      <material name="body_grey"><color rgba="0.75 0.75 0.75 1.0"/></material>
-    </visual>
+    <xacro:printed_visual name="base"/>
+    <xacro:servo_visuals_base/>
     <collision>
-      <geometry><box size="${body_length} ${body_width} ${body_height}"/></geometry>
+      <origin xyz="0 0 ${(body_bottom + body_top)/2}"/>
+      <geometry><box size="${2*body_center_half_x} ${2*body_center_half_y} ${body_top - body_bottom}"/></geometry>
     </collision>
-    <inertial>
-      <mass value="${body_mass}"/>
-      <inertia ixx="${body_mass*(body_width**2+body_height**2)/12}" ixy="0" ixz="0"
-               iyy="${body_mass*(body_length**2+body_height**2)/12}" iyz="0"
-               izz="${body_mass*(body_length**2+body_width**2)/12}"/>
-    </inertial>
+    <collision>
+      <origin xyz="0 0 ${(body_bottom + body_top)/2}"/>
+      <geometry><box size="${2*body_end_half_x} ${2*body_end_half_y} ${body_top - body_bottom}"/></geometry>
+    </collision>
+    <xacro:inertial_base/>
   </link>
 
   <joint name="base_footprint_joint" type="fixed">
@@ -46,7 +54,7 @@
     <origin xyz="${imu_x} 0 ${imu_z}" rpy="0 0 0"/>
   </joint>
 
-  <!-- LD19 LiDAR on the front lid -->
+  <!-- LD19 LiDAR on the front lid (planned; its mass is not included) -->
   <link name="lidar_link"/>
   <joint name="lidar_joint" type="fixed">
     <parent link="base_link"/>
