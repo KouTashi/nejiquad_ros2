@@ -19,18 +19,26 @@ gait_node:
     stand_height: 0.0           # roll axis -> foot centre [m]; 0 = neutral pose (~0.1836)
     sit_height: 0.13            # roll axis -> foot centre, same crouch as the old 0.12 from the pitch axis
     stand_up_time: 3.0
+    # Body held 15 mm forward of the feet (2027-01-02): the CAD centre of mass is ~15 mm behind the
+    # foot centre. Same direction when walking backward (reversing it made the body swing more in
+    # Gazebo). The standing pose is therefore no longer exactly the 1500 us pose.
+    body_x_offset: 0.015
     # Trot
     # Slowed for the first real-robot tests (2026-12-17, user request): period 0.5 -> 1.0,
     # stride (= v * period * duty) 40 -> 70 mm at full stick (user: wider swing when slow).
     # Slowed again (2027-01-02): the servos seemed not to keep up on the real robot.
     # period 1.0 -> 1.5 with the stride kept at ~68 mm, so the peak joint speed when walking
     # straight drops from 3.25 to 2.15 rad/s. Walking speed is tuned later.
-    period: 1.5                 # full cycle; each diagonal pair swings for period * (1 - duty)
+    # Back to 1.0 (2027-01-02, user choice): with 1.5 s the body tipped back 9 deg on two feet and the
+    # rear feet lifted only 1-2 mm of 40 mm in Gazebo (walking_trot, 0.09 m/s, CAD geometry); with
+    # 1.0 s + body_x_offset they lift ~21 mm. Peak joint speed 3.3 -> 4.6 rad/s: check on the real
+    # robot that the servos keep up (the reason for 1.5 s).
+    period: 1.0                 # full cycle; each diagonal pair swings for period * (1 - duty)
     duty: 0.5
     step_height: 0.040          # was 0.030; rear feet dragged on the real robot (2027-01-02)
     swing_vertical_fraction: 0.15  # lift / set down vertically for this part of each swing end
     # Upper limits; the ros2can GUI "max speed" picks the actual speed below these (2027-01-02).
-    # At period 1.5 the stride grows with speed: 0.18 m/s = 135 mm, no joint-limit clamping.
+    # The stride grows with speed: at period 1.0, 0.18 m/s = 90 mm (trot), no joint-limit clamping.
     max_vx: 0.18                # was 0.09 (stride 68 mm)
     max_vy: 0.09
     max_wz: 0.9
@@ -39,7 +47,7 @@ gait_node:
     # Gait (changeable at run time, e.g. from the ros2can GUI; applied at the next stop):
     # trot / walking_trot (diagonal pairs with four-foot phases) / crawl (one foot at a time)
     gait: trot
-    walking_trot_duty: 0.6      # swing = period * 0.4 = 0.6 s
+    walking_trot_duty: 0.6      # swing = period * 0.4 = 0.4 s
     crawl_period: 3.0           # each foot swings crawl_period * crawl_swing = 0.6 s
     crawl_swing: 0.2
     crawl_sway: 0.025           # body moves 25 mm away from the swinging side
@@ -54,4 +62,5 @@ gait_node:
     pose_rate_lin: 0.10
     pose_rate_ang: 1.0
     # Final output
-    max_joint_speed: 5.0        # 0.18 m/s needs ~4.4 rad/s; 0.09 m/s ~2.6 rad/s
+    max_joint_speed: 5.0        # needed at period 1.0: 0.09 m/s trot 3.7, walking_trot 4.7;
+                                # 0.18 m/s trot 4.7, walking_trot 6.3 (limited)

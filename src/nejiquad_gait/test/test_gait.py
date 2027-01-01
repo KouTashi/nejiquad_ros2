@@ -32,6 +32,26 @@ def test_stand_up_ends_at_neutral():
         assert a == pytest.approx(0.0, abs=1e-3)  # standing = all servos at 1500 us
 
 
+def test_body_x_offset_shifts_feet_back_without_a_jump():
+    c = GaitController(params=GaitParams(body_x_offset=0.015))
+    ref = GaitController()
+    outs = run(c, c.p.stand_up_time + 0.5)
+    refs = run(ref, ref.p.stand_up_time + 0.5)
+    assert outs[0].feet[0][0] == pytest.approx(refs[0].feet[0][0], abs=1e-4)  # starts at 0
+    for a, b in zip(outs[-1].feet, refs[-1].feet):
+        assert a[0] == pytest.approx(b[0] - 0.015, abs=1e-6)
+        assert a[1:] == pytest.approx(b[1:], abs=1e-6)
+    for a, b in zip(outs, outs[1:]):
+        assert max(abs(p - q) for p, q in zip(a.joints, b.joints)) < 0.05
+    assert not any(any(o.ik_failed) or any(o.clamped) for o in outs)
+
+
+def test_body_x_offset_out_of_range_is_rejected():
+    for v in (0.031, -0.031, float('nan')):
+        with pytest.raises(ValueError):
+            GaitController(params=GaitParams(body_x_offset=v))
+
+
 def test_cmd_ignored_while_standing_up():
     c = GaitController()
     out = run(c, 1.0, (0.15, 0, 0))[-1]

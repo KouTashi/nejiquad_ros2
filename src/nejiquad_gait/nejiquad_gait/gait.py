@@ -59,6 +59,9 @@ class GaitParams:
     stand_height: Optional[float] = None  # roll axis -> foot centre; None = neutral (all 1500 us)
     sit_height: float = 0.13      # roll axis -> foot centre at start-up
     stand_up_time: float = 3.0
+    # Constant forward body shift over the feet [m], on top of the body_pose command. Blended in
+    # while standing up. Not reversed when walking backward: it corrects the centre of mass.
+    body_x_offset: float = 0.0
     period: float = 0.5           # one full trot cycle [s]
     duty: float = 0.5
     step_height: float = 0.030
@@ -122,6 +125,8 @@ def validate_gait_params(p: 'GaitParams') -> None:
         raise ValueError(f'duty must be in (0, 1): {p.duty}')
     if not 0.5 <= p.walking_trot_duty < 0.9:
         raise ValueError(f'walking_trot_duty must be in [0.5, 0.9): {p.walking_trot_duty}')
+    if not abs(p.body_x_offset) <= 0.03:
+        raise ValueError(f'body_x_offset must be within +-0.03 m: {p.body_x_offset}')
     if not 0.0 < p.crawl_period:
         raise ValueError(f'crawl_period must be > 0: {p.crawl_period}')
     if not 0.05 <= p.crawl_swing < 0.25:
@@ -149,6 +154,7 @@ class GaitController:
         self.state = 'stand_up'
         self.t_state = 0.0
         self.height = params.sit_height
+        self.x_offset = 0.0               # current part of body_x_offset [m]
         self.phase = 0.0
         self.vel = [0.0, 0.0, 0.0]        # smoothed vx, vy, wz
         self.pose = BodyPose()            # smoothed body pose
@@ -185,6 +191,7 @@ class GaitController:
             a = min(self.t_state / self.p.stand_up_time, 1.0) if self.p.stand_up_time > 0 else 1.0
             s = 0.5 - 0.5 * math.cos(math.pi * a)
             self.height = self.p.sit_height + (self.stand_height - self.p.sit_height) * s
+            self.x_offset = self.p.body_x_offset * s
             self.feet = [self._nominal(i) for i in range(4)]
             if a >= 1.0:
                 self.state = 'stand'
@@ -353,7 +360,7 @@ class GaitController:
         failed = [False] * 4
         for i in range(4):
             f = self.feet[i]
-            d = (f[0] - q.x, f[1] - q.y - self.sway, f[2] - q.z)
+            d = (f[0] - q.x - self.x_offset, f[1] - q.y - self.sway, f[2] - q.z)
             # foot in the posed body frame = R^T (foot - t)
             fb = tuple(sum(rot[r][k] * d[r] for r in range(3)) for k in range(3))
             posed.append(fb)
