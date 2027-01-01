@@ -13,8 +13,10 @@ The neutral pose (all servos 1500 us) is thigh +38.0 deg, knee -72.1 deg (IK ang
 against the Fusion assembly Quadruped_v1_assembly_horn1.2 (2026-12-11). With the 114.35 mm shank
 the foot cylinder centre is 173.6 mm below the pitch axis (2.5 mm forward); with the 8 mm foot
 radius the pitch axis is 181.6 mm above the ground, as in CAD.
-TODO: the 20 deg inward tilt of the roll servo does not change the roll axis direction, so it is
-ignored here.
+
+Roll axis -> pitch axis (Fusion assembly Quadruped_v1_assembly_C2 = ext20 U plates, 2026-12-17):
+the pitch axis is 10 mm below the roll axis, and the leg plane (foot cylinder centre) is 73.2 mm
+outward from it. The 20 deg inward tilt of the roll servo does not change the roll axis direction.
 """
 
 from __future__ import annotations
@@ -29,7 +31,8 @@ Angles = Tuple[float, float, float]  # roll, pitch, knee
 
 @dataclass(frozen=True)
 class LegGeometry:
-    roll_to_pitch_y: float = 0.040  # lateral offset roll axis -> pitch axis (outward)
+    roll_to_pitch_y: float = 0.0732  # roll axis -> leg plane (foot centre), outward (CAD C2)
+    roll_to_pitch_z: float = -0.010  # roll axis -> pitch axis, vertical (pitch axis is lower)
     thigh: float = 0.100
     shank: float = 0.11435  # knee axis -> foot cylinder centre (CAD, horn1.2 assembly)
     neutral_pitch: float = math.radians(38.0)   # thigh at the neutral pose (IK angle)
@@ -42,8 +45,9 @@ def forward_kinematics(g: LegGeometry, side: int, q: Angles) -> Vec3:
     d = side * g.roll_to_pitch_y
     xr = -(g.thigh * math.sin(pitch) + g.shank * math.sin(pitch + knee))
     h = g.thigh * math.cos(pitch) + g.shank * math.cos(pitch + knee)
+    zz = g.roll_to_pitch_z - h  # foot height in the roll frame before rolling
     c, s = math.cos(roll), math.sin(roll)
-    return (xr, d * c + h * s, d * s - h * c)
+    return (xr, d * c - zz * s, d * s + zz * c)
 
 
 def inverse_kinematics(g: LegGeometry, side: int, foot: Vec3) -> Optional[Angles]:
@@ -53,8 +57,11 @@ def inverse_kinematics(g: LegGeometry, side: int, foot: Vec3) -> Optional[Angles
     r2 = y * y + z * z
     if r2 < d * d:
         return None
-    h = math.sqrt(r2 - d * d)
-    roll = math.atan2(z, y) - math.atan2(-h, d)
+    zz = -math.sqrt(r2 - d * d)  # foot height in the roll frame before rolling (below the axis)
+    h = g.roll_to_pitch_z - zz      # pitch axis -> foot, along the leg plane
+    if h <= 0.0:
+        return None
+    roll = math.atan2(z, y) - math.atan2(zz, d)
     roll = math.atan2(math.sin(roll), math.cos(roll))
 
     c3 = (x * x + h * h - g.thigh ** 2 - g.shank ** 2) / (2.0 * g.thigh * g.shank)

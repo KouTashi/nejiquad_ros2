@@ -53,11 +53,15 @@ JOINT_NAMES = [f'{leg}_{j}_joint' for leg in LEG_NAMES for j in ('hip_roll', 'hi
 
 @dataclass
 class GaitParams:
-    hip_x: float = 0.0915         # roll axis position from base_link (URDF hip_x / hip_y)
-    hip_y: float = 0.033
-    stand_height: Optional[float] = None  # hip -> foot centre; None = neutral pose (all 1500 us)
-    sit_height: float = 0.12
+    hip_x: float = 0.1012         # roll axis position from base_link (URDF hip_x / hip_y / hip_z)
+    hip_y: float = 0.050          # (base_link = pitch axis height; CAD C2 assembly, 2026-12-17)
+    hip_z: float = 0.010
+    stand_height: Optional[float] = None  # roll axis -> foot centre; None = neutral (all 1500 us)
+    sit_height: float = 0.13      # roll axis -> foot centre at start-up
     stand_up_time: float = 3.0
+    # Constant forward body shift over the feet [m], on top of the body_pose command. Blended in
+    # while standing up. Not reversed when walking backward: it corrects the centre of mass.
+    body_x_offset: float = 0.0
     period: float = 0.5           # one full trot cycle [s]
     duty: float = 0.5
     step_height: float = 0.030
@@ -121,6 +125,8 @@ def validate_gait_params(p: 'GaitParams') -> None:
         raise ValueError(f'duty must be in (0, 1): {p.duty}')
     if not 0.5 <= p.walking_trot_duty < 0.9:
         raise ValueError(f'walking_trot_duty must be in [0.5, 0.9): {p.walking_trot_duty}')
+    if not abs(p.body_x_offset) <= 0.03:
+        raise ValueError(f'body_x_offset must be within +-0.03 m: {p.body_x_offset}')
     if not 0.0 < p.crawl_period:
         raise ValueError(f'crawl_period must be > 0: {p.crawl_period}')
     if not 0.05 <= p.crawl_swing < 0.25:
@@ -143,11 +149,12 @@ class GaitController:
         neutral_h = -nf[2]
         self.foot_x = nf[0]  # neutral foot is slightly forward of the hip (2.5 mm in CAD)
         self.stand_height = params.stand_height if params.stand_height else neutral_h
-        self.hips = [(fx * params.hip_x, s * params.hip_y, 0.0)
+        self.hips = [(fx * params.hip_x, s * params.hip_y, params.hip_z)
                      for fx, s in zip((1, 1, -1, -1), LEG_SIDE)]
         self.state = 'stand_up'
         self.t_state = 0.0
         self.height = params.sit_height
+        self.x_offset = 0.0               # current part of body_x_offset [m]
         self.phase = 0.0
         self.vel = [0.0, 0.0, 0.0]        # smoothed vx, vy, wz
         self.pose = BodyPose()            # smoothed body pose
@@ -184,6 +191,7 @@ class GaitController:
             a = min(self.t_state / self.p.stand_up_time, 1.0) if self.p.stand_up_time > 0 else 1.0
             s = 0.5 - 0.5 * math.cos(math.pi * a)
             self.height = self.p.sit_height + (self.stand_height - self.p.sit_height) * s
+            self.x_offset = self.p.body_x_offset * s
             self.feet = [self._nominal(i) for i in range(4)]
             if a >= 1.0:
                 self.state = 'stand'
@@ -352,7 +360,7 @@ class GaitController:
         failed = [False] * 4
         for i in range(4):
             f = self.feet[i]
-            d = (f[0] - q.x, f[1] - q.y - self.sway, f[2] - q.z)
+            d = (f[0] - q.x - self.x_offset, f[1] - q.y - self.sway, f[2] - q.z)
             # foot in the posed body frame = R^T (foot - t)
             fb = tuple(sum(rot[r][k] * d[r] for r in range(3)) for k in range(3))
             posed.append(fb)

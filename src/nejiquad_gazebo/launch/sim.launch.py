@@ -1,6 +1,9 @@
 """Run NejiQuad in Gazebo Harmonic with the same controllers as the real robot."""
+import os
+
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import AppendEnvironmentVariable, DeclareLaunchArgument, IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.conditions import IfCondition
 from launch.substitutions import Command, LaunchConfiguration, PathJoinSubstitution
@@ -14,7 +17,10 @@ def generate_launch_description():
         [FindPackageShare('nejiquad_description'), 'urdf', 'nejiquad.urdf.xacro'])
     world = PathJoinSubstitution([FindPackageShare('nejiquad_gazebo'), 'worlds', 'empty.sdf'])
     robot_description = ParameterValue(
-        Command(['xacro ', xacro_file, ' use_sim:=true']), value_type=str)
+        Command(['xacro ', xacro_file, ' use_sim:=true foot_mu:=', LaunchConfiguration('foot_mu')]),
+        value_type=str)
+    # Gazebo resolves package://nejiquad_description/meshes/... through GZ_SIM_RESOURCE_PATH.
+    description_share = get_package_share_directory('nejiquad_description')
 
     def spawner(*args):
         return Node(package='controller_manager', executable='spawner', arguments=list(args))
@@ -25,6 +31,9 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('gui', default_value='true',
                               description='false: run the Gazebo server only (headless)'),
+        DeclareLaunchArgument('foot_mu', default_value='0.4',
+                              description='foot friction (PLA foot on wooden flooring ~0.4)'),
+        AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH', os.path.dirname(description_share)),
         # Server and GUI are started separately so that gui:=false runs headless.
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(gz_launch),

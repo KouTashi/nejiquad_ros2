@@ -32,6 +32,26 @@ def test_stand_up_ends_at_neutral():
         assert a == pytest.approx(0.0, abs=1e-3)  # standing = all servos at 1500 us
 
 
+def test_body_x_offset_shifts_feet_back_without_a_jump():
+    c = GaitController(params=GaitParams(body_x_offset=0.015))
+    ref = GaitController()
+    outs = run(c, c.p.stand_up_time + 0.5)
+    refs = run(ref, ref.p.stand_up_time + 0.5)
+    assert outs[0].feet[0][0] == pytest.approx(refs[0].feet[0][0], abs=1e-4)  # starts at 0
+    for a, b in zip(outs[-1].feet, refs[-1].feet):
+        assert a[0] == pytest.approx(b[0] - 0.015, abs=1e-6)
+        assert a[1:] == pytest.approx(b[1:], abs=1e-6)
+    for a, b in zip(outs, outs[1:]):
+        assert max(abs(p - q) for p, q in zip(a.joints, b.joints)) < 0.05
+    assert not any(any(o.ik_failed) or any(o.clamped) for o in outs)
+
+
+def test_body_x_offset_out_of_range_is_rejected():
+    for v in (0.031, -0.031, float('nan')):
+        with pytest.raises(ValueError):
+            GaitController(params=GaitParams(body_x_offset=v))
+
+
 def test_cmd_ignored_while_standing_up():
     c = GaitController()
     out = run(c, 1.0, (0.15, 0, 0))[-1]
@@ -55,7 +75,7 @@ def test_walk_stays_in_limits_and_reaches_feet(cmd):
 def test_trot_pairs_alternate():
     c = standing()
     outs = run(c, 2.0, (0.1, 0, 0))
-    nom_z = -c.stand_height
+    nom_z = c.p.hip_z - c.stand_height  # feet are in base_link, stand_height from the roll axis
     lifted = [[o.feet[i][2] > nom_z + 5e-3 for i in range(4)] for o in outs]
     for fl, fr, rl, rr in lifted:
         assert fl == rr and fr == rl
@@ -92,7 +112,7 @@ def test_body_height_moves_all_feet():
     c = standing()
     out = run(c, 2.0, pose=BodyPose(z=-0.03))[-1]
     for f in out.feet:
-        assert f[2] == pytest.approx(-c.stand_height + 0.03, abs=1e-6)
+        assert f[2] == pytest.approx(c.p.hip_z - c.stand_height + 0.03, abs=1e-6)
 
 
 def test_body_pitch_nose_down():
@@ -126,7 +146,7 @@ def test_stand_height_parameter():
     c = GaitController(params=GaitParams(stand_height=0.15))
     assert c.stand_height == 0.15
     out = run(c, c.p.stand_up_time + 0.1)[-1]
-    assert out.feet[0][2] == pytest.approx(-0.15)
+    assert out.feet[0][2] == pytest.approx(c.p.hip_z - 0.15)
 
 
 def test_swing_lifts_with_the_ground():
